@@ -42,7 +42,11 @@ function compareSeoInfrastructure(primaryInventory, competitorInventory) {
       name: 'Heading Hierarchy Tree (H1-H3)',
       primaryValue: `H1: ${(pHome.headings?.h1 || []).length}, H2: ${(pHome.headings?.h2 || []).length}`,
       competitorValue: `H1: ${(cHome.headings?.h1 || []).length}, H2: ${(cHome.headings?.h2 || []).length}`,
-      winner: (pHome.headings?.h1 || []).length === 1 ? 'Primary' : 'Competitor',
+      winner: (() => {
+        const pH1Ok = (pHome.headings?.h1 || []).length === 1;
+        const cH1Ok = (cHome.headings?.h1 || []).length === 1;
+        return pH1Ok && !cH1Ok ? 'Primary' : cH1Ok && !pH1Ok ? 'Competitor' : 'Parity';
+      })(),
       interpretation: 'Strict single H1 with logical H2 sub-sections communicates topic hierarchy to crawlers.',
     },
     {
@@ -65,14 +69,19 @@ function compareSeoInfrastructure(primaryInventory, competitorInventory) {
       name: 'Content Depth & Word Count',
       primaryValue: `${pHome.wordCount || 0} words (homepage)`,
       competitorValue: `${cHome.wordCount || 0} words (homepage)`,
-      winner: (pHome.wordCount || 0) > (cHome.wordCount || 0) ? 'Primary' : 'Competitor',
+      winner: (pHome.wordCount || 0) > (cHome.wordCount || 0) ? 'Primary' :
+              (cHome.wordCount || 0) > (pHome.wordCount || 0) ? 'Competitor' : 'Parity',
       interpretation: 'Comprehensive topical coverage provides search engines with richer semantic context.',
     },
     {
       name: 'Server Response Latency',
       primaryValue: `${primaryInventory.elapsedMs || 0} ms`,
       competitorValue: `${competitorInventory.elapsedMs || 0} ms`,
-      winner: (primaryInventory.elapsedMs || 500) < (competitorInventory.elapsedMs || 500) ? 'Primary' : 'Competitor',
+      winner: (() => {
+        const pMs = typeof primaryInventory.elapsedMs === 'number' ? primaryInventory.elapsedMs : 500;
+        const cMs = typeof competitorInventory.elapsedMs === 'number' ? competitorInventory.elapsedMs : 500;
+        return pMs < cMs ? 'Primary' : cMs < pMs ? 'Competitor' : 'Parity';
+      })(),
       interpretation: 'Faster initial server response directly impacts Time to First Byte (TTFB) and crawl budget.',
     },
   ];

@@ -55,6 +55,9 @@ function compareAuthoritySignals(primaryInventory, competitorInventory) {
 
   const pSocialCount = Object.values(pSocial).filter(Boolean).length;
   const cSocialCount = Object.values(cSocial).filter(Boolean).length;
+  const cLinkTotal = Array.isArray(cLinks)
+    ? cLinks.length
+    : (cLinks?.internalCount || 0) + (cLinks?.externalCount || 0);
 
   return {
     socialPresence: {
@@ -86,7 +89,7 @@ function compareAuthoritySignals(primaryInventory, competitorInventory) {
       {
         title: 'Authoritative Open-Source / Benchmark Asset',
         strategy: 'Publish an open tool, benchmark study, or free diagnostic calculator that organically earns editorial citations from tech publications.',
-        competitorEvidence: (cLinks.length > 30) ? 'Competitor relies heavily on directory and platform partner links.' : 'No unique link magnet detected.',
+        competitorEvidence: (cLinkTotal > 30) ? 'Competitor relies heavily on directory and platform partner links.' : 'No unique link magnet detected.',
         priority: 'P1',
         effort: 'Medium',
       },

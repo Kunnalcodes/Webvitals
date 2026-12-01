@@ -57,7 +57,7 @@ export default function CompetitiveSection() {
         businessName: businessName.trim(),
         targetLocation: targetLocation.trim(),
         industry: industry.trim(),
-      });
+      }).catch(() => {});
     }
   };
 
@@ -65,7 +65,7 @@ export default function CompetitiveSection() {
     setPrimaryUrl(sample.primary);
     setCompetitorUrl(sample.competitor);
     setIndustry(sample.industry);
-    compare(sample.primary, sample.competitor, { industry: sample.industry });
+    compare(sample.primary, sample.competitor, { industry: sample.industry }).catch(() => {});
   };
 
   return (

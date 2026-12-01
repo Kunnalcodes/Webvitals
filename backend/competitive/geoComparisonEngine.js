@@ -24,12 +24,12 @@ function compareGeoReadiness(primaryInventory, competitorInventory) {
 
   // Entity Analysis
   const pEntity = analyzeEntityAndBrand(
-    { jsonLd: [], openGraph: {}, links: [] },
+    { jsonLd: pHome.jsonLd || [], openGraph: pHome.openGraph || {}, links: pHome.links?.items || [] },
     { cleanBodyText: pSemantic.cleanBodyText || '' },
     primaryInventory.url
   );
   const cEntity = analyzeEntityAndBrand(
-    { jsonLd: [], openGraph: {}, links: [] },
+    { jsonLd: cHome.jsonLd || [], openGraph: cHome.openGraph || {}, links: cHome.links?.items || [] },
     { cleanBodyText: cSemantic.cleanBodyText || '' },
     competitorInventory.url
   );
@@ -43,9 +43,12 @@ function compareGeoReadiness(primaryInventory, competitorInventory) {
   // AI Crawler Access (robots.txt)
   const pRobots = primaryInventory.robotsTxt || {};
   const cRobots = competitorInventory.robotsTxt || {};
+  const pRobotsText = pRobots.content || '';
+  const cRobotsText = cRobots.content || '';
 
-  const pBlockedAi = (pRobots.content.match(/disallow:\s*\/.*(?:gptbot|claude|perplexity|google-extended)/gi) || []).length;
-  const cBlockedAi = (cRobots.content.match(/disallow:\s*\/.*(?:gptbot|claude|perplexity|google-extended)/gi) || []).length;
+  const aiDisallowRegex = /user-agent:\s*(?:gptbot|chatgpt-user|claudebot|claude-web|perplexitybot|google-extended)[\s\S]{0,160}?disallow:\s*\//gi;
+  const pBlockedAi = (pRobotsText.match(aiDisallowRegex) || []).length;
+  const cBlockedAi = (cRobotsText.match(aiDisallowRegex) || []).length;
 
   const pAiStatus = pBlockedAi > 0 ? `Restricted (${pBlockedAi} bots restricted)` : 'Open / Permissive';
   const cAiStatus = cBlockedAi > 0 ? `Restricted (${cBlockedAi} bots restricted)` : 'Open / Permissive';
@@ -87,7 +90,11 @@ function compareGeoReadiness(primaryInventory, competitorInventory) {
       competitorScore: (cSemantic.cleanBodyText || '').length >= 1500 ? 75 : 55,
       primaryObservation: `${(pSemantic.cleanBodyText || '').length} characters of extractable body copy`,
       competitorObservation: `${(cSemantic.cleanBodyText || '').length} characters of extractable body copy`,
-      advantage: (pSemantic.cleanBodyText || '').length > (cSemantic.cleanBodyText || '').length ? 'Primary' : 'Competitor',
+      advantage: (() => {
+        const pLen = (pSemantic.cleanBodyText || '').length;
+        const cLen = (cSemantic.cleanBodyText || '').length;
+        return pLen > cLen ? 'Primary' : cLen > pLen ? 'Competitor' : 'Parity';
+      })(),
       significance: 'In-depth factual explanations provide the statistical and semantic substance required for AI citations.',
     },
   ];

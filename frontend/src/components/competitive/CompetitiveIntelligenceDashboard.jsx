@@ -259,6 +259,43 @@ export default function CompetitiveIntelligenceDashboard({ report }) {
             <ProvenanceBadge type="VERIFIED" />
           </div>
 
+          {/* Live Crawl Telemetry Side-by-Side */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {[
+              { label: 'Primary Target (You)', data: primary, badgeBg: 'bg-[#86efac] text-black', socialCount: authorityComparison.socialPresence?.primaryActiveNetworks || 0 },
+              { label: 'Competitor Target', data: competitor, badgeBg: 'bg-zinc-200 text-black', socialCount: authorityComparison.socialPresence?.competitorActiveNetworks || 0 },
+            ].map((side, sidx) => (
+              <div key={sidx} className="p-4 rounded-xl border-2 border-black bg-[#fffdf7] space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-space font-bold text-sm text-black">{side.data.domain || 'Unknown'}</span>
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold font-space border border-black ${side.badgeBg}`}>
+                    {side.label}
+                  </span>
+                </div>
+                <div className="grid grid-cols-4 gap-2 pt-2 border-t border-zinc-200 text-xs font-space">
+                  <div>
+                    <span className="text-[10px] text-zinc-400 uppercase block">HTTP</span>
+                    <span className={`font-mono font-bold ${(side.data.statusCode >= 200 && side.data.statusCode < 400) ? 'text-emerald-700' : 'text-rose-700'}`}>
+                      {side.data.statusCode ?? 'N/A'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-zinc-400 uppercase block">Latency</span>
+                    <span className="font-mono font-bold text-black">{side.data.elapsedMs ?? 0}ms</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-zinc-400 uppercase block">Pages</span>
+                    <span className="font-mono font-bold text-black">{side.data.pagesDiscovered ?? 1}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-zinc-400 uppercase block">Socials</span>
+                    <span className="font-mono font-bold text-black">{side.socialCount}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs font-space border-collapse">
               <thead>
@@ -403,6 +440,8 @@ export default function CompetitiveIntelligenceDashboard({ report }) {
               { id: 'shared_keywords', label: `Shared Overlap (${keywordBuckets.sharedKeywords?.length || 0})` },
               { id: 'your_opportunities', label: `Your Advantages (${keywordBuckets.yourOpportunities?.length || 0})` },
               { id: 'question_gaps', label: `Question Gaps (${keywordBuckets.questionGaps?.length || 0})` },
+              { id: 'branded_opportunities', label: `Branded (${keywordBuckets.brandedOpportunities?.length || 0})` },
+              { id: 'local_opportunities', label: `Local (${keywordBuckets.localOpportunities?.length || 0})` },
               { id: 'untapped_opportunities', label: `Untapped (${keywordBuckets.untappedOpportunities?.length || 0})` },
             ].map(filt => (
               <button
@@ -538,7 +577,7 @@ export default function CompetitiveIntelligenceDashboard({ report }) {
                   <div className="pt-2 border-t border-zinc-200">
                     <span className="text-[10px] font-space font-bold uppercase text-zinc-400 block mb-1">Subtopics & Queries</span>
                     <div className="flex flex-wrap gap-1">
-                      {top.subtopics.map((st, sidx) => (
+                      {(Array.isArray(top.subtopics) ? top.subtopics : []).map((st, sidx) => (
                         <span key={sidx} className="px-2 py-0.5 bg-white border border-zinc-300 rounded text-[11px] font-mono text-zinc-700">
                           {st}
                         </span>
@@ -590,12 +629,41 @@ export default function CompetitiveIntelligenceDashboard({ report }) {
               </p>
             </div>
             <span className="text-xs font-mono bg-zinc-100 border border-black px-2.5 py-1 rounded">
-              {contentGapAnalysis.gaps?.length || 0} Content Gaps Identified
+              {Array.isArray(contentGapAnalysis.gaps) ? contentGapAnalysis.gaps.length : 0} Content Gaps Identified
             </span>
           </div>
 
+          {Array.isArray(contentGapAnalysis.pageTypeComparison) && contentGapAnalysis.pageTypeComparison.length > 0 && (
+            <div className="overflow-x-auto border-2 border-black rounded-xl">
+              <table className="w-full text-left text-xs font-space border-collapse">
+                <thead>
+                  <tr className="bg-zinc-100 border-b-2 border-black">
+                    <th className="p-2.5 font-bold text-zinc-900 uppercase">Page Type Inventory</th>
+                    <th className="p-2.5 font-bold text-zinc-900 uppercase text-center">{primary.domain}</th>
+                    <th className="p-2.5 font-bold text-zinc-900 uppercase text-center">{competitor.domain}</th>
+                    <th className="p-2.5 font-bold text-zinc-900 uppercase text-center">Balance</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-200 bg-white">
+                  {contentGapAnalysis.pageTypeComparison.map((row, ridx) => (
+                    <tr key={ridx}>
+                      <td className="p-2.5 font-bold text-black">{row.type}</td>
+                      <td className="p-2.5 font-mono text-center text-zinc-900">{row.primary}</td>
+                      <td className="p-2.5 font-mono text-center text-zinc-700">{row.competitor}</td>
+                      <td className="p-2.5 text-center">
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${row.status === 'Primary Advantage' ? 'bg-[#86efac] text-black border-black' : row.status === 'Competitor Advantage' ? 'bg-[#ff9ebb] text-black border-black' : 'bg-zinc-100 text-zinc-700 border-zinc-300'}`}>
+                          {row.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
           <div className="space-y-4">
-            {(contentGapAnalysis.gaps || []).map((gap, idx) => (
+            {(Array.isArray(contentGapAnalysis.gaps) ? contentGapAnalysis.gaps : []).map((gap, idx) => (
               <div key={idx} className="p-5 bg-zinc-50 border-2 border-black rounded-xl space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-center gap-2">

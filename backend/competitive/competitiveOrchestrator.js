@@ -30,7 +30,7 @@ const { compareAeoReadiness } = require('./aeoComparisonEngine');
 const { compareAuthoritySignals } = require('./authorityAnalysisService');
 const { generateGrowthStrategy } = require('./growthStrategyGenerator');
 const { generateCompetitiveAiAnalysis } = require('./vertexCompetitiveAnalyst');
-const { emitProgress } = require('../scan/progressEmitter');
+const { emit: emitProgress } = require('../scan/progressEmitter');
 
 /**
  * Calculates overall competitive position assessment (Section 2).
@@ -70,6 +70,13 @@ function evaluateCompetitivePosition(overviewMetrics = {}) {
       summary: `Competitor currently leads across core SEO infrastructure, keyword targeting depth, and answer completeness. Execute the Phase 1 & 2 Roadmap to recapture commercial intent.`,
       score: competitorPoints,
     };
+  } else if (diff === -2) {
+    return {
+      status: 'COMPETITOR_LEAD',
+      label: 'Moderate Competitor Lead',
+      summary: `Competitor holds a narrow lead across evaluated search and AI readiness signals. Closing top P0/P1 technical and keyword gaps can quickly shift parity in your favor.`,
+      score: competitorPoints,
+    };
   } else if (Math.abs(diff) <= 1) {
     return {
       status: 'SIMILAR_POSITIONING',
@@ -81,7 +88,7 @@ function evaluateCompetitivePosition(overviewMetrics = {}) {
     return {
       status: 'EMERGING_OPPORTUNITY',
       label: 'Emerging Opportunity',
-      summary: `Primary site has strong fundamentals with high-priority keyword and content gaps that can be captured with moderate engineering effort.`,
+      summary: `Primary site holds a slight lead with strong fundamentals and high-priority keyword/content gaps that can be captured with moderate engineering effort.`,
       score: 6,
     };
   }
@@ -112,12 +119,12 @@ async function performCompetitiveAnalysis(primaryInput, competitorInput, options
 
   const { primary: pTarget, competitor: cTarget, options: resolvedOptions } = validation;
 
-  // Step 2 & 3: Crawl and build page inventories
-  reportProgress('CRAWLING_PRIMARY', 25, `Discovering indexed pages & sitemap for ${pTarget.domain}...`);
-  const primaryInventory = await crawlDomainInventory(pTarget, { maxAdditionalPages: 5 });
-
-  reportProgress('CRAWLING_COMPETITOR', 40, `Discovering indexed pages & sitemap for ${cTarget.domain}...`);
-  const competitorInventory = await crawlDomainInventory(cTarget, { maxAdditionalPages: 5 });
+  // Step 2 & 3: Crawl and build page inventories concurrently for both targets
+  reportProgress('CRAWLING_DOMAINS', 30, `Discovering indexed pages & sitemaps for ${pTarget.domain} and ${cTarget.domain}...`);
+  const [primaryInventory, competitorInventory] = await Promise.all([
+    crawlDomainInventory(pTarget, { maxAdditionalPages: 5 }),
+    crawlDomainInventory(cTarget, { maxAdditionalPages: 5 }),
+  ]);
 
   // Step 4: Multi-source keyword discovery & expansion
   reportProgress('DISCOVERING_KEYWORDS', 55, 'Running multi-source keyword discovery pipeline...');
@@ -264,7 +271,12 @@ async function performCompetitiveAnalysis(primaryInput, competitorInput, options
         primaryValue: `${rawDiscovered.primaryKeywords.length} targeted queries`,
         competitorValue: `${rawDiscovered.competitorKeywords.length} targeted queries`,
         difference: `${Math.abs(rawDiscovered.primaryKeywords.length - rawDiscovered.competitorKeywords.length)} queries`,
-        interpretation: rawDiscovered.primaryKeywords.length >= rawDiscovered.competitorKeywords.length ? 'Primary leads topic breath.' : 'Competitor covers a wider keyword surface.',
+        interpretation:
+          rawDiscovered.primaryKeywords.length > rawDiscovered.competitorKeywords.length
+            ? 'Primary leads topical breadth.'
+            : rawDiscovered.competitorKeywords.length > rawDiscovered.primaryKeywords.length
+            ? 'Competitor covers a wider keyword surface.'
+            : 'Both websites cover an equal number of discovered queries.',
         confidence: 0.92,
       },
       {

@@ -10,8 +10,38 @@
 const { URL } = require('url');
 const { fetchUrl, fetchResource } = require('../seo/crawler');
 const { parseHtml } = require('../seo/htmlParser');
-const { extractSemanticContent } = require('../seo/intelligence/contentExtractor');
+const { extractDeepContent } = require('../seo/intelligence/contentExtractor');
 const { validateTargetUrl } = require('../middleware/abuseProtection');
+
+/**
+ * Extracts distinct Schema.org @type names from parsed JSON-LD blocks.
+ *
+ * @param {Array<Object>} jsonLdItems
+ * @returns {string[]}
+ */
+function extractSchemaTypes(jsonLdItems = []) {
+  const types = new Set();
+  const collect = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      node.forEach(collect);
+      return;
+    }
+    const rawType = node['@type'];
+    if (typeof rawType === 'string' && rawType.trim()) {
+      types.add(rawType.trim());
+    } else if (Array.isArray(rawType)) {
+      rawType.forEach((t) => {
+        if (typeof t === 'string' && t.trim()) types.add(t.trim());
+      });
+    }
+    if (Array.isArray(node['@graph'])) {
+      node['@graph'].forEach(collect);
+    }
+  };
+  collect(jsonLdItems);
+  return Array.from(types);
+}
 
 /**
  * Extracts URL locations from sitemap XML content.
@@ -84,7 +114,8 @@ async function crawlDomainInventory(targetObj, options = {}) {
 
   const homeHtml = homeResult.body || '';
   const parsedHome = parseHtml(homeHtml, homeResult.finalUrl || baseUrl);
-  const semanticHome = extractSemanticContent(homeHtml, parsedHome);
+  const semanticHome = extractDeepContent(homeHtml, parsedHome, homeResult.finalUrl || baseUrl);
+  const homeSchemaTypes = extractSchemaTypes(parsedHome.jsonLd || []);
 
   // Parse sitemap URLs if sitemap was discovered
   const discoveredSitemapUrls = sitemapRes.exists ? extractSitemapUrls(sitemapRes.content, 30) : [];
@@ -120,7 +151,7 @@ async function crawlDomainInventory(targetObj, options = {}) {
       const res = await fetchUrl(pageObj, 3);
       if (res.statusCode >= 200 && res.statusCode < 400 && res.body) {
         const parsed = parseHtml(res.body, res.finalUrl || pageUrl);
-        const semantic = extractSemanticContent(res.body, parsed);
+        const semantic = extractDeepContent(res.body, parsed, res.finalUrl || pageUrl);
         return {
           url: res.finalUrl || pageUrl,
           type: classifyPageType(pageUrl),
@@ -135,7 +166,7 @@ async function crawlDomainInventory(targetObj, options = {}) {
             h3: (parsed.h3 || []).slice(0, 10),
           },
           semantic: {
-            headings: semantic.headings || [],
+            headings: semantic.headingsTree || [],
             tablesCount: (semantic.tables || []).length,
             definitionsCount: (semantic.definitions || []).length,
             qaBlocksCount: (semantic.qaBlocks || []).length,
@@ -189,20 +220,24 @@ async function crawlDomainInventory(targetObj, options = {}) {
         h2: (parsedHome.h2 || []).slice(0, 12),
         h3: (parsedHome.h3 || []).slice(0, 12),
       },
-      schemaTypes: parsedHome.structuredData?.types || [],
+      jsonLd: parsedHome.jsonLd || [],
+      schemaTypes: homeSchemaTypes,
       openGraph: parsedHome.openGraph || {},
       twitterCard: parsedHome.twitterCard || {},
       links: {
         internalCount: (parsedHome.links || []).filter(l => l.isInternal).length,
         externalCount: (parsedHome.links || []).filter(l => !l.isInternal).length,
+        items: (parsedHome.links || []).slice(0, 100),
       },
       semantic: {
-        headings: semanticHome.headings || [],
+        headings: semanticHome.headingsTree || [],
         tables: semanticHome.tables || [],
         definitions: semanticHome.definitions || [],
         qaBlocks: semanticHome.qaBlocks || [],
-        boilerplateRatio: semanticHome.boilerplateRatio || '25%',
-        readingMinutes: semanticHome.readingMinutes || 2,
+        boilerplateRatio: typeof semanticHome.boilerplateRatio === 'number'
+          ? `${Math.round(semanticHome.boilerplateRatio * 100)}%`
+          : (semanticHome.boilerplateRatio || '0%'),
+        readingMinutes: semanticHome.readingTimeMinutes || 1,
         cleanBodyText: (semanticHome.cleanBodyText || '').slice(0, 5000),
       },
     },
@@ -228,4 +263,5 @@ module.exports = {
   crawlDomainInventory,
   classifyPageType,
   extractSitemapUrls,
+  extractSchemaTypes,
 };

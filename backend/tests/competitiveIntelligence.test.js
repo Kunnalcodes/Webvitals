@@ -20,7 +20,8 @@ const { compareAeoReadiness } = require('../competitive/aeoComparisonEngine');
 const { compareAuthoritySignals } = require('../competitive/authorityAnalysisService');
 const { generateGrowthStrategy } = require('../competitive/growthStrategyGenerator');
 const { generateCompetitiveAiAnalysis, buildDeterministicCompetitiveNarrative } = require('../competitive/vertexCompetitiveAnalyst');
-const { evaluateCompetitivePosition } = require('../competitive/competitiveOrchestrator');
+const { evaluateCompetitivePosition, performCompetitiveAnalysis } = require('../competitive/competitiveOrchestrator');
+const { extractSchemaTypes } = require('../competitive/competitorCrawler');
 
 describe('Competitive Domain Validator', () => {
   it('validates distinct public targets and rejects invalid or identical inputs', () => {
@@ -326,5 +327,55 @@ describe('Growth Strategy & Vertex AI Competitive Analyst', async () => {
 
     const position = evaluateCompetitivePosition({ seoLeader: 'Primary', geoLeader: 'Primary', aeoLeader: 'Primary' });
     assert.equal(position.status, 'COMPETITIVE_ADVANTAGE');
+
+    const competitorLead = evaluateCompetitivePosition({ seoLeader: 'Competitor', geoLeader: 'Parity', aeoLeader: 'Parity' });
+    assert.equal(competitorLead.status, 'COMPETITOR_LEAD');
+  });
+
+  it('maintains fair parity on tied infrastructure, GEO citation readiness, and schema extraction', () => {
+    assert.equal(typeof performCompetitiveAnalysis, 'function');
+
+    const identicalSiteA = {
+      domain: 'alpha.dev',
+      url: 'https://alpha.dev',
+      elapsedMs: 200,
+      homepage: {
+        title: 'Alpha',
+        canonicalUrl: 'https://alpha.dev',
+        schemaTypes: ['Organization'],
+        wordCount: 500,
+        headings: { h1: ['Alpha'], h2: ['Features'] },
+        links: { internalCount: 10, externalCount: 2, items: [{ href: 'https://github.com/alpha' }] },
+        semantic: { cleanBodyText: 'Same length copy for parity test', tables: [], definitions: [] },
+      },
+      sitemap: { exists: true, discoveredUrlsCount: 5 },
+      robotsTxt: { exists: true, content: 'User-agent: *\nAllow: /' },
+    };
+
+    const identicalSiteB = {
+      ...identicalSiteA,
+      domain: 'beta.dev',
+      url: 'https://beta.dev',
+    };
+
+    const seoTied = compareSeoInfrastructure(identicalSiteA, identicalSiteB);
+    assert.equal(seoTied.summary.infrastructureLeader, 'Parity');
+    assert.equal(seoTied.summary.primaryWins, 0);
+    assert.equal(seoTied.summary.competitorWins, 0);
+
+    const geoTied = compareGeoReadiness(identicalSiteA, identicalSiteB);
+    assert.equal(geoTied.geoLeader, 'Parity');
+    assert.equal(geoTied.scoreDifference, 0);
+
+    const auth = compareAuthoritySignals(identicalSiteA, identicalSiteB);
+    assert.equal(auth.socialPresence.primaryActiveNetworks, 1);
+    assert.equal(auth.socialPresence.competitorActiveNetworks, 1);
+    assert.equal(auth.socialPresence.leader, 'Parity');
+
+    const extracted = extractSchemaTypes([
+      { '@type': 'Organization', name: 'Test' },
+      { '@graph': [{ '@type': ['WebSite', 'SoftwareApplication'] }] },
+    ]);
+    assert.deepEqual(extracted, ['Organization', 'WebSite', 'SoftwareApplication']);
   });
 });
